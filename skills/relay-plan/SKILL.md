@@ -43,14 +43,26 @@ those names; relay keeps them current. In Claude Code the user switches with `/m
    - Model and effort: exactly the names from the Tiers line for that tier.
    - The prompt names the concrete next action (what to do, on which PR, task or files, from
      which handoff), so the new session can start without asking. Not just "continue".
-4. Right after it, write the machine tag as the very last line, exactly (one-line JSON, the same
-   prompt, `model` and `effort` as in the line above; relay reads it to offer the new session):
+4. Let the owner confirm the new session with a button, so the tag stays hidden:
+   - Claude, if your tools include `wrap_up` and `start_session`: ask with `wrap_up` (one question,
+     e.g. "Start the next stage?", and a reply button that starts it). On the click call
+     `start_session` with `initiation: user_asked`, `context: fresh`, `model`, `effort` and the prompt.
+     `start_session` takes only the same model family or cheaper and an effort not above the current
+     one; for a move up, say the model must be picked by hand. Do not ask "Push the branch?" when the
+     push or PR belongs to the next stage: the new session does it. Write no tag.
+   - Codex, if you have the tool `start_next_session` (relay MCP): call it with `model`, `effort`,
+     `prompt` (and `cwd` if it is not the server's directory). It shows a confirm box and opens the
+     session in Terminal. Write no tag. If it says nothing was started, use the tag below.
+   - Otherwise (Claude Code CLI, no such tool) write the machine tag as the very last line, exactly
+     (one-line JSON, the same prompt, `model` and `effort` as in the line above; relay reads it to
+     offer the new session):
 
    `<!-- relay-next {"model": "<model>", "effort": "<effort>", "prompt": "<prompt>"} -->`
 
 ## Examples
 
-Reply in the user's language; these examples are in Russian.
+Reply in the user's language; these examples are in Russian. They show the tag fallback; with a
+button (step 4) leave the tag out.
 
 Plan at the start:
 

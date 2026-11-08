@@ -29,7 +29,7 @@ Then read only the files the current step needs.
 
 ## Layout
 - `relay/` — Python engine (stdlib). `bin/relay` is the CLI entry (`relay watch`, `relay advisor check`,
-  `relay install claude|codex`, `relay hook …`, usage reports).
+  `relay install claude|codex`, `relay hook …`, `relay mcp`, usage reports).
   Key modules: `live.py` (tailing + per-session state), `rules.py`, `advisor.py` + `providers.py`
   (Groq → Cloudflare chain), `server.py` (127.0.0.1:8765 JSON + SSE), `watch.py` (Engine),
   `guard.py` (context hooks), `statusline.py` (Claude quota → quota.jsonl), `config.py`, `catalog.py`.
@@ -42,7 +42,7 @@ Then read only the files the current step needs.
 
 ## Checks before you say "done"
 ```
-python3 -m unittest discover -s tests        # 100 tests, all OK (2026-11-07)
+python3 -m unittest discover -s tests        # 109 tests, all OK (2026-11-08)
 cd app && swift test                          # 20 OK + 2 skipped (live tests need RELAY_LIVE=1)
 app/scripts/build.sh                          # builds app/build/Relay.app (ad-hoc signed)
 ```

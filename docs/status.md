@@ -2,9 +2,18 @@
 
 Rules and checks are in `AGENTS.md`.
 
-## ACTIVE: next session on one click (design done 2026-11-07, implementation not started)
-- Design: `docs/design/next-session.md` (tag `<!-- relay-next {...} -->`, engine rule `next`,
-  Continue sheet uses the agent's prompt, model and effort). Next stage: implementation, standard.
+## ACTIVE: confirm the next session with a button (2026-11-08, branch claude/session-confirmation-button-a61249, not merged)
+- Claude: `RULE` (`install.NEXT["claude"]`) and `relay-plan` step 4: with `wrap_up` + `start_session`
+  (Claude desktop) the agent asks in the next-step box and starts the session on the click, no tag; the
+  tag stays for the CLI. Moving to a stronger model is not possible via `start_session` (handoff).
+- Codex: `relay mcp` (`relay/mcp.py`, stdlib stdio MCP server), tool `start_next_session`; it sends an
+  MCP elicitation, and only on "accept" opens `codex -m … -c model_reasoning_effort=… '<prompt>'` in
+  Terminal. `relay install codex` adds a managed `[mcp_servers.relay]` block to `~/.codex/config.toml`;
+  uninstall removes it; `status("codex")["mcp_installed"]`.
+- Verified: 109 Python tests; the server answered a hand-driven stdio client (initialize, call, decline).
+- NOT verified: that Codex desktop renders the elicitation box; `start_session` from a reply button in a
+  real Claude desktop run; the real `relay install` (needs the owner's yes; run `install._put_rule` and
+  `install._put_mcp` from the main checkout, never the full install from a worktree).
 
 ## Third-party skill pack (Claude Code session, 2026-11-07, not committed yet)
 - Six small MIT skills copied unchanged into `skills/<name>/` with the upstream `LICENSE`; source

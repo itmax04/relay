@@ -30,9 +30,26 @@ For tasks with several stages (not questions or small edits):
 - Start with a short plan of stages; give each a tier: strong (design, hard debugging), standard (implementation from a plan), light (mechanical edits, tests, docs).
 - Stop only at a stage boundary, when the next stage has a different tier or the context is above {limit}K.
 - Before stopping: verify the result, update the handoff (relay-handoff skill).
-- Whenever a session ends and the work goes on in a new one (stage boundary, context limit, finished step with a next one), end with one line: the next stage, its tier → model and effort from the Tiers line, "in a new session", and a ready prompt naming the concrete next action. E.g.: Next stage — delivery, standard → <model> medium, in a new session. Prompt: «Deliver PR #83 from the handoff, then prepare the handoff for T-6a2b». Then, as the very last line, exactly: <!-- relay-next {{"model": "<model>", "effort": "<effort>", "prompt": "<same prompt>"}} -->
+- Whenever a session ends and the work goes on in a new one (stage boundary, context limit, finished step with a next one), end with one line: the next stage, its tier → model and effort from the Tiers line, "in a new session", and a ready prompt naming the concrete next action. E.g.: Next stage — delivery, standard → <model> medium, in a new session. Prompt: «Deliver PR #83 from the handoff, then prepare the handoff for T-6a2b». {next}
 - Never switch the model mid-session: continue in a new session from the handoff.
 Tiers: {tiers}. Output format and examples: relay-plan skill."""
+# How the owner confirms the new session; the agent-specific part of the rule above.
+NEXT_TAG = ('write as the very last line, exactly: <!-- relay-next {"model": "<model>", "effort": "<effort>", '
+            '"prompt": "<same prompt>"} -->')
+NEXT = {
+    "claude": ("If your tools include wrap_up and start_session: ask with wrap_up (one question, a button that starts "
+               "the session), on the click call start_session (user_asked, fresh, same model/effort/prompt), and "
+               "write no tag. start_session cannot move to a stronger model; then say it must be picked by hand. "
+               "A push or PR that belongs to the next stage is not asked about: the new session does it. "
+               "Without those tools, " + NEXT_TAG),
+    "codex": ("If you have the tool start_next_session (relay MCP): call it with model, effort, prompt (it shows a "
+              "confirm box and opens the session) and write no tag; if it reports that nothing was started, "
+              + NEXT_TAG),
+}
+
+
+def codex_toml():
+    return config.home(".codex", "config.toml")
 
 
 def _cmd(*args):
@@ -87,7 +104,7 @@ def _read_text(path):
 def rule_block(agent):
     """The block for `agent`: models from catalog.STAGE_TIERS, the limit from the user's soft_limit."""
     limit = config.load_user().get("soft_limit") or config.DEFAULTS["soft_limit"]
-    rule = RULE.format(limit=round(limit / 1000), tiers=catalog.stage_tiers(agent))
+    rule = RULE.format(limit=round(limit / 1000), tiers=catalog.stage_tiers(agent), next=NEXT[agent])
     return f"{RULE_BEGIN}\n{rule}\n{RULE_END}"
 
 
@@ -113,6 +130,42 @@ def _drop_rule(path):
     rest = re.sub(r"\n*" + _BLOCK_RE.pattern + r"\n?", "\n", old, flags=re.S).strip("\n")
     _write_text(path, rest + "\n" if rest else "")
     print(f"stage rule removed: {path}")
+
+
+MCP_BEGIN = "# relay:mcp begin"
+MCP_END = "# relay:mcp end"
+_MCP_RE = re.compile(r"\n*" + re.escape(MCP_BEGIN) + r".*?" + re.escape(MCP_END) + r"\n?", re.S)
+
+
+def mcp_block():
+    """Codex config.toml entry that starts relay's MCP server (managed between marker comments)."""
+    q = json.dumps  # a JSON string is a valid TOML basic string
+    return (f"{MCP_BEGIN}\n[mcp_servers.relay]\ncommand = {q(sys.executable)}\n"
+            f"args = [{q(os.path.join(REPO, 'bin', 'relay'))}, \"mcp\"]\n{MCP_END}")
+
+
+def _put_mcp(path):
+    old = _read_text(path)
+    if MCP_BEGIN in old and not _MCP_RE.search(old):
+        print(f"skip MCP server: {path} has a broken relay block, fix or remove its marker lines")
+        return
+    if "[mcp_servers.relay]" in _MCP_RE.sub("", old):
+        print(f"skip MCP server: {path} already has a foreign [mcp_servers.relay]")
+        return
+    base = _MCP_RE.sub("\n", old).rstrip("\n")
+    new = (base + "\n\n" if base else "") + mcp_block() + "\n"
+    if new != old:
+        _write_text(path, new)
+    print(f"MCP server installed: {path}")
+
+
+def _drop_mcp(path):
+    old = _read_text(path)
+    if not _MCP_RE.search(old):
+        return
+    rest = _MCP_RE.sub("\n", old).strip("\n")
+    _write_text(path, rest + "\n" if rest else "")
+    print(f"MCP server removed: {path}")
 
 
 def _strip_ours(hooks):
@@ -201,6 +254,7 @@ def install(agent, autocompact=None, statusline=True, rule=True):
     if rule:
         _put_rule(agent, t["instructions"]())
     if agent == "codex":
+        _put_mcp(codex_toml())
         print("Codex runs new hooks only after you trust them: open Codex and review them with /hooks.")
 
 
@@ -222,6 +276,8 @@ def status(agent):
            "skills_linked": linked,
            "skills_missing": [n for n in bundled_skills() if n not in linked],
            "rule_installed": rule_block(agent) in _read_text(t["instructions"]())}  # present and current
+    if agent == "codex":
+        out["mcp_installed"] = mcp_block() in _read_text(codex_toml())
     if agent == "claude":
         out["statusline"] = "/bin/relay\" statusline" in str((data.get("statusLine") or {}).get("command", ""))
         out["autocompact"] = data.get("autoCompactWindow")
@@ -245,5 +301,7 @@ def uninstall(agent, drop_autocompact=False):
                 data.pop("autoCompactWindow", None)
         _write(path, data)
         print(f"hooks removed: {path}")
+    if agent == "codex":
+        _drop_mcp(codex_toml())
     _unlink_skills(t["skills"]())
     _drop_rule(t["instructions"]())

@@ -39,6 +39,8 @@ def main(argv=None):
     r.add_argument("agent", choices=transcripts.AGENTS)
     r.add_argument("--autocompact", action="store_true", help="also drop autoCompactWindow")
 
+    sub.add_parser("mcp", help="MCP server (stdio) with start_next_session: confirm, then open a new Codex session")
+
     w = sub.add_parser("watch", help="advise on live sessions (rules + LLM), serve the local API")
     w.add_argument("--port", type=int, help="API port (default: api_port, 8765)")
     w.add_argument("--no-llm", action="store_true", help="rules only")
@@ -75,6 +77,9 @@ def main(argv=None):
         x.add_argument("id")
 
     a = p.parse_args(argv)
+    if a.cmd == "mcp":
+        from relay import mcp
+        return mcp.main()
     if a.cmd == "plan":
         from relay import dispatch
         cfg = config.load()
