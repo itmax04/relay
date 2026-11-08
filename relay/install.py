@@ -43,7 +43,7 @@ NEXT = {
                "A push or PR that belongs to the next stage is not asked about: the new session does it. "
                "Without those tools, " + NEXT_TAG),
     "codex": ("If you have the tool start_next_session (relay MCP): call it with model, effort, prompt (it shows a "
-              "confirm box and opens the session) and write no tag; if it reports that nothing was started, "
+              "confirm box and opens the session) and write no tag. Without that tool, or if it reports that nothing was started, "
               + NEXT_TAG),
 }
 
