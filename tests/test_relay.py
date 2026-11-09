@@ -271,6 +271,30 @@ class InstallTests(Base):
         with open(path) as f:
             self.assertEqual(f.read(), "Before.\n\nAfter.\n")
 
+    def test_rule_keeps_session_start_and_review_apart_per_agent(self):
+        claude, codex = install.rule_block("claude"), install.rule_block("codex")
+        self.assertIn("start_session", claude)
+        self.assertIn("relay-next {", claude)
+        self.assertIn("by hand: never start a session", codex)
+        self.assertNotIn("start_next_session", codex)
+        self.assertNotIn("relay-next {", codex)
+        self.assertIn("spawn_agent", codex)
+        self.assertIn("Agent tool", claude)
+        for block in (claude, codex):
+            self.assertIn("never make it a stage, a session or a recommendation", block)
+            self.assertIn("only for a named reason", block)
+
+    def test_codex_install_and_uninstall_remove_old_mcp_block(self):
+        path = os.path.join(self.home, ".codex", "config.toml")
+        os.makedirs(os.path.dirname(path))
+        block = f'{install.MCP_BEGIN}\n[mcp_servers.relay]\ncommand = "python3"\n{install.MCP_END}\n'
+        for run in (install.install, install.uninstall):
+            with open(path, "w") as f:
+                f.write(f'model = "x"\n\n{block}')
+            run("codex")
+            with open(path) as f:
+                self.assertEqual(f.read(), 'model = "x"\n')
+
     def test_stage_rule_follows_catalog_and_soft_limit(self):
         names = {m["slug"] for m in catalog.claude_models()}
         for agent, sets in catalog.STAGE_TIERS.items():

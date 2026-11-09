@@ -2,9 +2,22 @@
 
 Rules and checks are in `AGENTS.md`.
 
-## ACTIVE: next session on one click (design done 2026-11-07, implementation not started)
-- Design: `docs/design/next-session.md` (tag `<!-- relay-next {...} -->`, engine rule `next`,
-  Continue sheet uses the agent's prompt, model and effort). Next stage: implementation, standard.
+## ACTIVE: manual Codex, review inside the stage, tiers by real difficulty (2026-11-09)
+- Codex: the agent ends with the recommendation line (model, effort, prompt) and the owner opens the
+  session by hand. No `relay-next` tag in the Codex rule, the engine ignores Codex tags (no `next` card),
+  the Continue sheet has no "Open in Codex". `relay/mcp.py` from branch
+  `claude/session-confirmation-button-a61249` is deliberately NOT merged; `relay install|uninstall codex`
+  removes its `[mcp_servers.relay]` block from `~/.codex/config.toml`.
+- Claude: `install.NEXT["claude"]` and `relay-plan` step 4 carried over from that branch
+  (`wrap_up` + `start_session` in the desktop app, the tag in the CLI).
+- Review: never a stage or a session. The agent runs it before stopping (Claude: Agent tool; Codex:
+  `spawn_agent` with `fork_turns: "none"` and explicit model and effort), tier by the change's risk.
+- Guard Stop hook now asks for the full recommendation line, not only "start a new session".
+- `relay run` (Codex dispatcher, picks a model per step for processes it starts) is unchanged.
+- Installed rule blocks are updated only on the owner's yes, from this checkout:
+  `python3 -c "from relay import install; [install._put_rule(a, install.TARGETS[a]['instructions']()) for a in ('claude','codex')]; install._drop_codex_mcp()"`
+- `~/Developer/lingo/docs/process/CODEX.md` §5 still names a fresh Codex session as the reviewer; the
+  rule treats a subagent with no parent history as equal, the text there is not changed.
 
 ## Third-party skill pack (Claude Code session, 2026-11-07, not committed yet)
 - Six small MIT skills copied unchanged into `skills/<name>/` with the upstream `LICENSE`; source

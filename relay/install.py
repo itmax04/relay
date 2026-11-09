@@ -27,12 +27,34 @@ _BLOCK_RE = re.compile(re.escape(RULE_BEGIN) + r".*?" + re.escape(RULE_END), re.
 # Sent with every call, so it stays short; examples and details are in the relay-plan skill.
 RULE = """## Stages and model tiers (managed by `relay install`, removed by `relay uninstall`)
 For tasks with several stages (not questions or small edits):
-- Start with a short plan of stages; give each a tier: strong (design, hard debugging), standard (implementation from a plan), light (mechanical edits, tests, docs).
+- Start with a short plan of stages; give each the cheapest tier that can do it well, judged by its real difficulty: light (mechanical edits, tests, docs), standard (the default: implementation from a plan, ordinary bugs and reviews), strong (only for a named reason: design with open trade-offs, a bug that survived a real attempt, security, data loss, concurrency). Name that reason whenever you recommend strong.
 - Stop only at a stage boundary, when the next stage has a different tier or the context is above {limit}K.
+- Independent review belongs to the stage it checks: never make it a stage, a session or a recommendation of its own. When the project's process or the change's risk calls for one, run it yourself before stopping: {review} Choose its tier like any other, by the risk of the change. A reviewer with no parent history counts as the fresh session a project process may ask for. Fix its findings and report the verdict.
 - Before stopping: verify the result, update the handoff (relay-handoff skill).
-- Whenever a session ends and the work goes on in a new one (stage boundary, context limit, finished step with a next one), end with one line: the next stage, its tier → model and effort from the Tiers line, "in a new session", and a ready prompt naming the concrete next action. E.g.: Next stage — delivery, standard → <model> medium, in a new session. Prompt: «Deliver PR #83 from the handoff, then prepare the handoff for T-6a2b». Then, as the very last line, exactly: <!-- relay-next {{"model": "<model>", "effort": "<effort>", "prompt": "<same prompt>"}} -->
+- Whenever a session ends and the work goes on in a new one (stage boundary, context limit, finished step with a next one), end with one line: the next stage, its tier → model and effort from the Tiers line, "in a new session", and a ready prompt naming the concrete next action. E.g.: Next stage — delivery, standard → <model> medium, in a new session. Prompt: «Deliver PR #83 from the handoff, then prepare the handoff for T-6a2b». {next}
 - Never switch the model mid-session: continue in a new session from the handoff.
 Tiers: {tiers}. Output format and examples: relay-plan skill."""
+NO_SUBAGENT = "Without such a tool, review the diff yourself and say the review was not independent."
+# The agent-specific parts of the rule above.
+REVIEW = {
+    "claude": f"a fresh subagent (Agent tool, not a fork) on the chosen tier's model and effort. {NO_SUBAGENT}",
+    "codex": ('spawn_agent with fork_turns "none" and the chosen tier\'s model and reasoning_effort set explicitly. '
+              + NO_SUBAGENT),
+}
+NEXT = {
+    "claude": ("If your tools include wrap_up and start_session: ask with wrap_up (one question, a button that starts "
+               "the session), on the click call start_session (user_asked, fresh, same model/effort/prompt), and "
+               "write no tag. start_session cannot move to a stronger model; then say it must be picked by hand. "
+               "A push or PR that belongs to the next stage is not asked about: the new session does it. "
+               'Without those tools, write as the very last line, exactly: <!-- relay-next {"model": "<model>", '
+               '"effort": "<effort>", "prompt": "<same prompt>"} -->'),
+    "codex": ("The owner opens the new session and picks the model and effort by hand: never start a session or "
+              "change the model or effort yourself, and write no relay-next tag."),
+}
+# Earlier installs added an MCP server that opened Codex sessions; install and uninstall remove it.
+MCP_BEGIN = "# relay:mcp begin"
+MCP_END = "# relay:mcp end"
+_MCP_RE = re.compile(r"\n*" + re.escape(MCP_BEGIN) + r".*?" + re.escape(MCP_END) + r"\n?", re.S)
 
 
 def _cmd(*args):
@@ -87,7 +109,8 @@ def _read_text(path):
 def rule_block(agent):
     """The block for `agent`: models from catalog.STAGE_TIERS, the limit from the user's soft_limit."""
     limit = config.load_user().get("soft_limit") or config.DEFAULTS["soft_limit"]
-    rule = RULE.format(limit=round(limit / 1000), tiers=catalog.stage_tiers(agent))
+    rule = RULE.format(limit=round(limit / 1000), tiers=catalog.stage_tiers(agent),
+                       review=REVIEW[agent], next=NEXT[agent])
     return f"{RULE_BEGIN}\n{rule}\n{RULE_END}"
 
 
@@ -113,6 +136,16 @@ def _drop_rule(path):
     rest = re.sub(r"\n*" + _BLOCK_RE.pattern + r"\n?", "\n", old, flags=re.S).strip("\n")
     _write_text(path, rest + "\n" if rest else "")
     print(f"stage rule removed: {path}")
+
+
+def _drop_codex_mcp():
+    path = config.home(".codex", "config.toml")
+    old = _read_text(path)
+    if not _MCP_RE.search(old):
+        return
+    rest = _MCP_RE.sub("\n", old).strip("\n")
+    _write_text(path, rest + "\n" if rest else "")
+    print(f"MCP server removed: {path}")
 
 
 def _strip_ours(hooks):
@@ -201,6 +234,7 @@ def install(agent, autocompact=None, statusline=True, rule=True):
     if rule:
         _put_rule(agent, t["instructions"]())
     if agent == "codex":
+        _drop_codex_mcp()
         print("Codex runs new hooks only after you trust them: open Codex and review them with /hooks.")
 
 
@@ -245,5 +279,7 @@ def uninstall(agent, drop_autocompact=False):
                 data.pop("autoCompactWindow", None)
         _write(path, data)
         print(f"hooks removed: {path}")
+    if agent == "codex":
+        _drop_codex_mcp()
     _unlink_skills(t["skills"]())
     _drop_rule(t["instructions"]())

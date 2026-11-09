@@ -164,10 +164,8 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(Tokens.short(1_250_000), "1.25M")
         XCTAssertEqual(Tokens.short(950), "950")
         XCTAssertEqual(ShellQuote.quote("it's"), #"'it'\''s'"#)
-        XCTAssertEqual(LaunchCommand.make(agent: .codex, projectRoot: "/p q", prompt: "Continue.", model: "gpt-6.1-sol", effort: "low"),
-                       "cd '/p q' && codex -m 'gpt-6.1-sol' -c 'model_reasoning_effort=low' 'Continue.'")
-        XCTAssertEqual(LaunchCommand.make(agent: .claude, projectRoot: "/p", prompt: "Go"), "cd '/p' && claude 'Go'")
-        XCTAssertEqual(LaunchCommand.make(agent: .claude, projectRoot: "/p", prompt: "Go", model: "claude-sonnet-5-5", effort: "medium"),
+        XCTAssertEqual(LaunchCommand.make(projectRoot: "/p", prompt: "Go"), "cd '/p' && claude 'Go'")
+        XCTAssertEqual(LaunchCommand.make(projectRoot: "/p", prompt: "Go", model: "claude-sonnet-5-5", effort: "medium"),
                        "cd '/p' && claude --model 'claude-sonnet-5-5' --effort 'medium' 'Go'")
     }
 

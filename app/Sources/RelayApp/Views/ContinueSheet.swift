@@ -1,7 +1,8 @@
 import RelayKit
 import SwiftUI
 
-/// "Continue in a new session": the handoff, the prompt that resumes from it, and launch buttons.
+/// "Continue in a new session": the handoff, the prompt that resumes from it, and a Claude launch
+/// button. Codex has no launch button: the owner opens the session and picks the model by hand.
 struct ContinueSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -16,8 +17,9 @@ struct ContinueSheet: View {
     private var suggested: Suggested? { target.advice?.suggested }
     /// The agent's own prompt wins over the one built from the handoff.
     private var prompt: String? { suggested?.prompt ?? handoff?.continuationPrompt }
-    private var isNext: Bool { target.advice?.rule == "next" }
     private var ownAgent: Agent? { session.flatMap { Agent(rawValue: $0.agent) } ?? target.advice.flatMap { Agent(rawValue: $0.agent ?? "") } }
+    /// The agent's own recommendation for a Claude session: launching is the expected next click.
+    private var launchIsDefault: Bool { target.advice?.rule == "next" && ownAgent == .claude }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -57,8 +59,7 @@ struct ContinueSheet: View {
             Divider()
             HStack {
                 copyButton
-                launchButton("Open in Claude CLI", .claude)
-                launchButton("Open in Codex", .codex)
+                launchButton
                 Spacer()
                 Button("Cancel", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
@@ -79,21 +80,21 @@ struct ContinueSheet: View {
         } label: {
             Label(copied ? "Copied" : "Copy prompt", systemImage: Theme.Symbols.copy)
         }
-        if isNext {
+        if launchIsDefault {
             button.buttonStyle(.bordered).disabled(prompt == nil)
         } else {
             button.buttonStyle(.borderedProminent).disabled(prompt == nil)
         }
     }
 
-    @ViewBuilder private func launchButton(_ title: LocalizedStringKey, _ agent: Agent) -> some View {
-        if isNext && ownAgent == agent {
-            Button(title) { launch(agent) }
+    @ViewBuilder private var launchButton: some View {
+        if launchIsDefault {
+            Button("Open in Claude CLI") { launch() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(handoff == nil || prompt == nil)
         } else {
-            Button(title) { launch(agent) }
+            Button("Open in Claude CLI") { launch() }
                 .disabled(handoff == nil || prompt == nil)
         }
     }
@@ -125,14 +126,14 @@ struct ContinueSheet: View {
         }
     }
 
-    /// Opens Terminal in the project root with the agent and the prompt. The suggested model is
-    /// passed only to the agent it belongs to.
-    private func launch(_ agent: Agent) {
+    /// Opens Terminal in the project root with Claude and the prompt. The suggested model is
+    /// passed only when it was suggested for Claude.
+    private func launch() {
         guard let handoff, let prompt else { return }
-        let sameAgent = session?.agent == agent.rawValue || target.advice?.agent == agent.rawValue
-        let command = LaunchCommand.make(agent: agent, projectRoot: handoff.projectRoot, prompt: prompt,
-                                         model: sameAgent ? suggested?.model : nil,
-                                         effort: sameAgent ? suggested?.effort : nil)
+        let forClaude = ownAgent == .claude
+        let command = LaunchCommand.make(projectRoot: handoff.projectRoot, prompt: prompt,
+                                         model: forClaude ? suggested?.model : nil,
+                                         effort: forClaude ? suggested?.effort : nil)
         do {
             try TerminalLauncher.run(command)
             close()

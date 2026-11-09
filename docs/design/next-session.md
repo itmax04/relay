@@ -1,6 +1,7 @@
 # Next session on one click (design, 2026-11-07)
 
-Status: design agreed (strong stage done); implementation not started (standard).
+Status: implemented. Since 2026-11-09 this applies to Claude Code only; in Codex the owner opens
+the next session by hand (see `docs/status.md`).
 Base: commit e1995a8 (rule "every ending session ends with a recommendation line").
 
 ## Goal

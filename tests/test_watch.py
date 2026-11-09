@@ -400,15 +400,15 @@ class NextSessionTests(TmpCase):
         self.assertEqual(adv[0]["action"], "new_session")
         self.assertEqual(s.snapshot(T0)["next_session"]["prompt"], "Deliver PR #83")
 
-    def test_codex_tag(self):
+    def test_codex_tag_makes_no_card(self):  # the owner opens Codex sessions by hand
         text = tag(model="gpt-6-astra", effort="high")
-        _, adv = self.advice([
+        s, adv = self.advice([
             {"type": "session_meta", "payload": {"session_id": "c1", "cwd": "/work"}},
             {"type": "response_item", "timestamp": iso(T0), "payload": {
                 "type": "message", "role": "assistant", "content": [{"type": "output_text", "text": text}]}}],
             agent="codex")
-        self.assertEqual(adv[0]["suggested"]["model"], "gpt-6-astra")
-        self.assertEqual(adv[0]["suggested"]["effort"], "high")
+        self.assertEqual(adv, [])
+        self.assertIsNone(s.next_session)
 
     def test_bad_json_ignored_and_last_tag_wins(self):
         _, adv = self.advice([prompt("go"), say("<!-- relay-next {oops} -->")])

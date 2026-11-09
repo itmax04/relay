@@ -13,9 +13,13 @@ Then read only the files the current step needs.
 - Report honestly: what you ran, what passed, what you did not verify.
 
 ## Owner decisions (do not re-litigate)
-- Advice only: relay never switches an agent's model by itself. Switching is the owner's click
-  (the app copies `/model …` or opens a new session in Terminal). Phase 3 may pick models only for
-  processes it starts itself.
+- Advice only: relay never switches an agent's model by itself. Claude Code: switching is the
+  owner's click (the app copies `/model …` or opens a new session in Terminal; `start_session` on a
+  `wrap_up` button in the desktop app). Codex: relay and the agent never open a session or set its
+  model or effort; the owner does it by hand from the recommendation (model, effort, prompt).
+  Phase 3 may pick models only for processes it starts itself.
+- Independent review is part of the stage it checks, run by the agent in a subagent; never a
+  separate session or next-stage recommendation. Tiers follow real difficulty; strong needs a named reason.
 - No third-party dependencies: Python engine is stdlib only; the Swift app uses only Apple frameworks.
 - All visual values (colors, fonts, spacing, radii, sizes, SF Symbols) live in
   `app/Sources/RelayApp/Theme.swift`. Plain system styling for now; the owner designs later.
@@ -42,7 +46,7 @@ Then read only the files the current step needs.
 
 ## Checks before you say "done"
 ```
-python3 -m unittest discover -s tests        # 100 tests, all OK (2026-11-07)
+python3 -m unittest discover -s tests        # 102 tests, all OK (2026-11-09)
 cd app && swift test                          # 20 OK + 2 skipped (live tests need RELAY_LIVE=1)
 app/scripts/build.sh                          # builds app/build/Relay.app (ad-hoc signed)
 ```

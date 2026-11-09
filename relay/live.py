@@ -240,8 +240,6 @@ class Session:
             text = out if isinstance(out, str) else _text(out) or json.dumps(out, default=str)
             error = bool(_EXIT.search(text[:2000]) or _FAILED.match(text))
             self._note_result(p.get("call_id"), text, error, d.get("timestamp"))
-        elif t == "message" and p.get("role") == "assistant":
-            self._note_next(_text(p.get("content")), d.get("timestamp"))
         elif t == "message" and p.get("role") == "user":
             text = _text(p.get("content"))
             if text and not text.lstrip().startswith("<"):

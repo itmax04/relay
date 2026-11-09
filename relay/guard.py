@@ -101,8 +101,9 @@ def decide(agent, payload, cfg, state):
             out["reason"] = (f"relay: context is ~{_k(ctx)} tokens (limit {_k(soft if level == 'soft' else hard)}). "
                              f"Before ending this turn, update the handoff using the {SKILL} skill "
                              f"(skip only if you updated it during this turn and nothing changed since). "
-                             f"Then end with one short line telling the user, in their language, where "
-                             f"the handoff is and that the next step should start in a new session.")
+                             f"Then tell the user, in their language, where the handoff is and end with the "
+                             f"recommendation line from the relay-plan skill: the next stage, its tier → model "
+                             f"and effort, in a new session, and a ready prompt.")
             out["systemMessage"] = f"relay: context ~{_k(ctx)}; the agent is writing a handoff before a new session."
 
     if extra:

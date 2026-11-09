@@ -159,21 +159,14 @@ public enum ShellQuote {
     public static func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: #"'\''"#) + "'" }
 }
 
-/// Command line that starts a new interactive agent session with a first prompt.
+/// Command line that starts a new Claude Code session with a first prompt.
+/// Codex has no counterpart: the owner opens Codex sessions and picks the model by hand.
 public enum LaunchCommand {
-    public static func make(agent: Agent, projectRoot: String, prompt: String,
+    public static func make(projectRoot: String, prompt: String,
                             model: String? = nil, effort: String? = nil) -> String {
-        var args: [String]
-        switch agent {
-        case .claude:
-            args = ["claude"]
-            if let model { args += ["--model", ShellQuote.quote(model)] }
-            if let effort { args += ["--effort", ShellQuote.quote(effort)] }
-        case .codex:
-            args = ["codex"]
-            if let model { args += ["-m", ShellQuote.quote(model)] }
-            if let effort { args += ["-c", ShellQuote.quote("model_reasoning_effort=\(effort)")] }
-        }
+        var args = ["claude"]
+        if let model { args += ["--model", ShellQuote.quote(model)] }
+        if let effort { args += ["--effort", ShellQuote.quote(effort)] }
         args.append(ShellQuote.quote(prompt))
         return "cd \(ShellQuote.quote(projectRoot)) && " + args.joined(separator: " ")
     }
