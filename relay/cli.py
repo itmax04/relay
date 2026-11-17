@@ -32,6 +32,8 @@ def main(argv=None):
     i = sub.add_parser("install", help="add the guard hooks, the skills and the stage rule to an agent")
     i.add_argument("agent", choices=transcripts.AGENTS)
     i.add_argument("--autocompact", type=int, help="Claude Code: auto-compact window in tokens")
+    i.add_argument("--no-agent-summaries", action="store_true",
+                   help="Claude Code 2.1.319+: set CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1 in settings env (opt-in)")
     i.add_argument("--no-statusline", action="store_true")
     i.add_argument("--no-rule", action="store_true", help="skip the stage rule in CLAUDE.md / AGENTS.md")
 
@@ -106,7 +108,8 @@ def main(argv=None):
         print(json.dumps(config.load(), indent=2))
         return 0
     if a.cmd == "install":
-        install.install(a.agent, a.autocompact, not a.no_statusline, not a.no_rule)
+        install.install(a.agent, a.autocompact, not a.no_statusline, not a.no_rule,
+                        a.no_agent_summaries)
         return 0
     if a.cmd == "uninstall":
         install.uninstall(a.agent, a.autocompact)

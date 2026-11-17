@@ -2,6 +2,20 @@
 
 Rules and checks are in `AGENTS.md`.
 
+## relay-review skill (2026-11-17, not committed; installed on the owner's yes the same day)
+- Why: reviews were 14% of Claude spend over 2026-11-03..17; 6 of 56 sdlc:reviewer runs on Opus
+  made 393 calls (~60% of review spend). Disabling subagents would cost more (~85 vs 44.5 units).
+- `skills/relay-review/SKILL.md`: tier with a named reason (standard default), two passes for strong
+  (standard over the diff, strong over named hunks + uncertain findings), a narrow brief (diff,
+  goal, risk focus, scope, ~15/25 call budget, output format), re-review of the fix diff only,
+  explicit `model`/`effort` on every spawn (also for project agents like sdlc:reviewer).
+- RULE review line and `relay-plan` point to it; tests 104 OK.
+- Installed 2026-11-17: `relay install claude` and `relay install codex` linked the skill and rewrote
+  both rule blocks (checked: "relay-review skill" in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md).
+- NOT done: measuring the effect (compare review calls and Opus share a week before/after).
+- Also designed, not built: model switch inside a stage, `docs/design/mid-stage-switch.md`
+  (forecast −1.5…4.5% of Claude spend).
+
 ## ACTIVE: manual Codex, review inside the stage, tiers by real difficulty (2026-11-09)
 - Codex: the agent ends with the recommendation line (model, effort, prompt) and the owner opens the
   session by hand. No `relay-next` tag in the Codex rule, the engine ignores Codex tags (no `next` card),
@@ -18,6 +32,17 @@ Rules and checks are in `AGENTS.md`.
   `python3 -c "from relay import install; [install._put_rule(a, install.TARGETS[a]['instructions']()) for a in ('claude','codex')]; install._drop_codex_mcp()"`
 - `~/Developer/lingo/docs/process/CODEX.md` §5 still names a fresh Codex session as the reviewer; the
   rule treats a subagent with no parent history as equal, the text there is not changed.
+
+## Opt-in: disable agent progress summaries (2026-11-09, not committed)
+- `relay install claude --no-agent-summaries` sets `env.CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES="1"` in
+  settings.json (merge with backup, default off); uninstall removes only that key; `status("claude")` reports
+  `agent_summaries_disabled`. 2 tests.
+- Verified: the string is NOT in the 2.1.317 binary or in the changelog up to 2.1.319; it IS in the 2.1.319
+  darwin-arm64 binary (an undocumented env list, effective only for the value "1"). So it needs Claude Code
+  2.1.319+; install prints a note on older versions. The installed CLI is 2.1.317.
+- Unverified: that it really stops the `agent_summary` side-queries, the savings (unmeasured: compare
+  `relay usage` over comparable days before and after), and whether the Claude desktop app honours it.
+- Not applied to the real `~/.claude/settings.json`. The gist's Bun preload is deliberately not used.
 
 ## Third-party skill pack (Claude Code session, 2026-11-07, not committed yet)
 - Six small MIT skills copied unchanged into `skills/<name>/` with the upstream `LICENSE`; source

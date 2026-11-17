@@ -39,14 +39,14 @@ Then read only the files the current step needs.
   `guard.py` (context hooks), `statusline.py` (Claude quota → quota.jsonl), `config.py`, `catalog.py`.
 - `app/` — SwiftUI menu-bar app, thin client of the engine. `RelayKit` (models, API client, SSE,
   logic; unit-tested) and `RelayApp` (views, `AppModel`, services). See `app/README.md`.
-- `skills/` — skills `relay install` links into Claude Code and Codex: relay's own `relay-handoff`
-  and `relay-plan`, plus a vendored third-party pack (do not edit; sources in `skills/THIRD_PARTY.md`).
+- `skills/` — skills `relay install` links into Claude Code and Codex: relay's own `relay-handoff`,
+  `relay-plan` and `relay-review`, plus a vendored third-party pack (do not edit; sources in `skills/THIRD_PARTY.md`).
 - `docs/design/dispatcher.md` — agreed phase-3 design. `docs/status.md` — current state.
 - `.relay/` is gitignored (local handoff notes).
 
 ## Checks before you say "done"
 ```
-python3 -m unittest discover -s tests        # 102 tests, all OK (2026-11-09)
+python3 -m unittest discover -s tests        # 104 tests, all OK (2026-11-09)
 cd app && swift test                          # 20 OK + 2 skipped (live tests need RELAY_LIVE=1)
 app/scripts/build.sh                          # builds app/build/Relay.app (ad-hoc signed)
 ```

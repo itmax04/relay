@@ -173,6 +173,28 @@ class InstallTests(Base):
         self.assertNotIn("statusLine", data)
         self.assertNotIn("autoCompactWindow", data)
 
+    def test_agent_summaries_env_is_opt_in_and_removed_alone(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            json.dump({"env": {"FOO": "bar"}}, f)
+        install.install("claude")
+        self.assertEqual(read_json(settings)["env"], {"FOO": "bar"})
+        self.assertFalse(install.status("claude")["agent_summaries_disabled"])
+        install.install("claude", no_agent_summaries=True)
+        install.install("claude", no_agent_summaries=True)
+        self.assertEqual(read_json(settings)["env"],
+                         {"FOO": "bar", install.SUMMARIES_ENV: "1"})
+        self.assertTrue(install.status("claude")["agent_summaries_disabled"])
+        install.uninstall("claude")
+        self.assertEqual(read_json(settings)["env"], {"FOO": "bar"})
+
+    def test_agent_summaries_uninstall_drops_empty_env(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        install.install("claude", no_agent_summaries=True)
+        install.uninstall("claude")
+        self.assertNotIn("env", read_json(settings))
+
     def test_codex_install_writes_hooks_json(self):
         install.install("codex")
         data = read_json(os.path.join(self.home, ".codex", "hooks.json"))
@@ -184,7 +206,7 @@ class InstallTests(Base):
 
     def test_skill_pack_is_linked_whole_and_shipped_with_licenses(self):
         pack = install.bundled_skills()
-        self.assertTrue({"relay-handoff", "relay-plan", "ponytail", "diagnosing-bugs", "grilling", "tdd",
+        self.assertTrue({"relay-handoff", "relay-plan", "relay-review", "ponytail", "diagnosing-bugs", "grilling", "tdd",
                          "writing-for-agents", "verification-before-completion", "token-efficient-execution"} <= set(pack))
         with open(os.path.join(install.REPO, "skills", "THIRD_PARTY.md")) as f:
             notes = f.read()
@@ -282,6 +304,7 @@ class InstallTests(Base):
         self.assertIn("Agent tool", claude)
         for block in (claude, codex):
             self.assertIn("never make it a stage, a session or a recommendation", block)
+            self.assertIn("relay-review skill", block)
             self.assertIn("only for a named reason", block)
 
     def test_codex_install_and_uninstall_remove_old_mcp_block(self):

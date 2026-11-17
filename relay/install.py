@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 
@@ -29,7 +30,7 @@ RULE = """## Stages and model tiers (managed by `relay install`, removed by `rel
 For tasks with several stages (not questions or small edits):
 - Start with a short plan of stages; give each the cheapest tier that can do it well, judged by its real difficulty: light (mechanical edits, tests, docs), standard (the default: implementation from a plan, ordinary bugs and reviews), strong (only for a named reason: design with open trade-offs, a bug that survived a real attempt, security, data loss, concurrency). Name that reason whenever you recommend strong.
 - Stop only at a stage boundary, when the next stage has a different tier or the context is above {limit}K.
-- Independent review belongs to the stage it checks: never make it a stage, a session or a recommendation of its own. When the project's process or the change's risk calls for one, run it yourself before stopping: {review} Choose its tier like any other, by the risk of the change. A reviewer with no parent history counts as the fresh session a project process may ask for. Fix its findings and report the verdict.
+- Independent review belongs to the stage it checks: never make it a stage, a session or a recommendation of its own. When the project's process or the change's risk calls for one, run it yourself before stopping, briefed and sized with the relay-review skill: {review} Choose its tier like any other, by the risk of the change. A reviewer with no parent history counts as the fresh session a project process may ask for. Fix its findings and report the verdict.
 - Before stopping: verify the result, update the handoff (relay-handoff skill).
 - Whenever a session ends and the work goes on in a new one (stage boundary, context limit, finished step with a next one), end with one line: the next stage, its tier → model and effort from the Tiers line, "in a new session", and a ready prompt naming the concrete next action. E.g.: Next stage — delivery, standard → <model> medium, in a new session. Prompt: «Deliver PR #83 from the handoff, then prepare the handoff for T-6a2b». {next}
 - Never switch the model mid-session: continue in a new session from the handoff.
@@ -210,7 +211,23 @@ def linked_skills(agent):
     return [n for n in bundled_skills() if _is_relay_link(os.path.join(folder, n))]
 
 
-def install(agent, autocompact=None, statusline=True, rule=True):
+SUMMARIES_ENV = "CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES"
+SUMMARIES_MIN_VERSION = (2, 1, 319)  # the variable is absent from 2.1.317; found in the 2.1.319 binary
+
+
+def _claude_version():
+    """Installed Claude Code version as a tuple, or None if it cannot be read."""
+    exe = shutil.which("claude")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10).stdout
+        return tuple(int(x) for x in re.match(r"(\d+)\.(\d+)\.(\d+)", out).groups())
+    except (OSError, subprocess.SubprocessError, AttributeError):
+        return None
+
+
+def install(agent, autocompact=None, statusline=True, rule=True, no_agent_summaries=False):
     t = TARGETS[agent]
     path = t["config"]()
     data = _read(path)
@@ -227,6 +244,12 @@ def install(agent, autocompact=None, statusline=True, rule=True):
             print(f"skip status line: another one is configured ({current})")
         if autocompact:
             data["autoCompactWindow"] = int(autocompact)
+        if no_agent_summaries:
+            data["env"] = {**(data.get("env") or {}), SUMMARIES_ENV: "1"}
+            v = _claude_version()
+            if v is not None and v < SUMMARIES_MIN_VERSION:
+                print("note: Claude Code " + ".".join(map(str, v)) + " ignores " + SUMMARIES_ENV
+                      + " (needs 2.1.319 or newer)")
     _write(path, data)
     print(f"hooks installed: {path} ({', '.join(EVENTS)})")
     for name in bundled_skills():
@@ -259,6 +282,7 @@ def status(agent):
     if agent == "claude":
         out["statusline"] = "/bin/relay\" statusline" in str((data.get("statusLine") or {}).get("command", ""))
         out["autocompact"] = data.get("autoCompactWindow")
+        out["agent_summaries_disabled"] = (data.get("env") or {}).get(SUMMARIES_ENV) == "1"
     return out
 
 
@@ -277,6 +301,11 @@ def uninstall(agent, drop_autocompact=False):
                 data.pop("statusLine")
             if drop_autocompact:
                 data.pop("autoCompactWindow", None)
+            env = data.get("env")
+            if isinstance(env, dict) and SUMMARIES_ENV in env:
+                env.pop(SUMMARIES_ENV)
+                if not env:
+                    data.pop("env")
         _write(path, data)
         print(f"hooks removed: {path}")
     if agent == "codex":

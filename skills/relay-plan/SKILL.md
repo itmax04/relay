@@ -40,7 +40,8 @@ those names; relay keeps them current.
 ## Independent review
 
 A review belongs to the stage it checks. Never make it a stage or a session of its own, and never
-recommend a new session for it.
+recommend a new session for it. Before spawning a reviewer, read the relay-review skill: it sets
+the brief, the two-pass shape for strong reviews and the re-review scope.
 
 - Run it yourself when the project's process or the change's risk calls for one, after the stage's
   checks and before stopping.
