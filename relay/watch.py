@@ -72,6 +72,8 @@ class Engine:
         self.port = None
         self.advisor = advisor.Advisor(llm, chain, self._from_llm)
         self.cat = catalog.load(cfg)
+        self.announced = set()  # notices already sent by this process (the state file may be unwritable)
+        self.stale_line = {}
         self.claude_quota = None
         self.codex_quota = None  # from the newest rollout, for when no Codex session is active
         # Claude plan usage is documented only in Claude CLI's status-line input (rate_limits); the
@@ -92,7 +94,15 @@ class Engine:
                 for s in self.tailer.scan(now):
                     self.hub.publish("session", s.snapshot(now))
                 self.last_scan = now
+                try:  # notices are a side channel: they must never stop the loop
+                    self._discover_models(now)
+                except Exception as e:  # noqa: BLE001
+                    print(f"[catalog] discovery failed: {e!r}", file=self.out, flush=True)
                 self.cat = catalog.load(self.cfg)
+                try:
+                    self._check_stage_rules()
+                except Exception as e:  # noqa: BLE001
+                    print(f"[catalog] stage rule check failed: {e!r}", file=self.out, flush=True)
                 self.codex_quota = read_codex_quota()
                 self.claude_statusline = bool(install.status("claude").get("statusline"))
             for s in self.tailer.poll():
@@ -117,6 +127,63 @@ class Engine:
                 if s.context >= big and s.calls - self.reviewed_at.get(key, 0) >= every:
                     self._review(s, None)
             return emitted
+
+    def _announce(self, key, title, subtitle, msg):
+        """Print and notify once per key, even when the state file cannot be written."""
+        if key in self.announced:
+            return
+        self.announced.add(key)
+        print(f"[catalog] {msg}", file=self.out, flush=True)
+        self.notifier.notice(title, subtitle, msg)  # a disabled notifier still marks it as announced
+
+    def _discover_models(self, now):
+        """Remember Claude models seen in transcripts; announce each slug the catalog did not know, once.
+
+        The first run (no state file) announces all of them in one notice, not one per old model.
+        """
+        seen = {m for s in self.tailer.sessions.values() if s.agent == "claude" for m in s.models_seen}
+        first = not os.path.exists(catalog.seen_path())
+        base = {"claude": catalog.claude_models(seen=())}
+        new = [s for s in catalog.record_seen(seen, now) if not catalog.find(base, "claude", s)]
+        # (built-in and claude_models.json slugs are not news)
+        models = {m["slug"]: m for m in catalog.load(self.cfg)["claude"]} if new else {}
+        notes = []
+        for slug in new:
+            m = models.get(slug) or catalog._discovered(slug, {})  # the state file may be unwritable
+            guess = f"tier guessed: {m['tier']}" + (" (unconfirmed, set model_tiers)" if m.get("tier_guessed") else "")
+            notes.append((slug, f"new Claude model {m['name']} ({slug}), {guess}"))
+        if first and len(notes) > 1:
+            self._announce(("models", "first"), "relay: new models", f"{len(notes)} models",
+                           "found in transcripts: " + "; ".join(n[1][len("new Claude model "):] for n in notes))
+            self.announced.update(("model", s) for s, _ in notes)
+            return
+        for slug, msg in notes:
+            self._announce(("model", slug), "relay: new model", slug, msg)
+
+    def _check_stage_rules(self):
+        """When the computed stage tiers differ from the installed rule block, announce it once per change."""
+        state = catalog.read_state()
+        changed = False
+        for agent in install.TARGETS:
+            try:
+                stale = install.rule_stale(agent)
+            except (OSError, ValueError):
+                continue
+            line = catalog.stage_tiers(agent) if stale else None
+            if not stale:
+                if state["stale"].pop(agent, None) is not None:
+                    changed = True
+                self.announced.discard(("stale", agent, self.stale_line.pop(agent, None)))
+                continue
+            if state["stale"].get(agent) == line:
+                continue
+            state["stale"][agent] = line
+            changed = True
+            self.stale_line[agent] = line
+            self._announce(("stale", agent, line), f"relay: {agent} stage rule is stale", agent,
+                           f"{agent}: stage rule is stale ({line}): run `relay install {agent}`")
+        if changed:
+            catalog.write_state(state)
 
     def _poll_runs(self):
         for path in glob.glob(os.path.join(dispatch.runs_dir(), "*", "run.json")):

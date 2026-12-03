@@ -2,6 +2,33 @@
 
 Rules and checks are in `AGENTS.md`.
 
+## Model discovery (2026-11-17, not committed)
+- `relay/catalog.py`: Claude models seen in transcripts (`message.model`, subagent calls included,
+  collected in `live.Session.models_seen`) are remembered in `<state>/models_seen.json` (no rescans)
+  and added to the catalog; tier from the family (opus strong, sonnet standard, haiku light; unknown
+  family such as fable: standard + `tier_guessed`, name "Fable 5.2"). `model_tiers` still wins and
+  confirms a guess. A dated variant of a known slug is that model; `<synthetic>`/non-claude ignored.
+- `STAGE_TIERS` is gone: `catalog.stage_picks(agent, cfg)` takes the newest model per tier by slug
+  version (Codex: ties by the cache's `priority`; "complex coding" in a description now means
+  strong, so astra is the strong Codex model). A tier-guessed model is never picked until
+  `model_tiers` confirms it. Config `stage_tiers` {agent: {tier: "slug" | ["slug","effort"]}} wins
+  per tier. The "if /model lists gpt-6" second set is dropped. Efforts: strong high, standard medium,
+  light low (falls back to the model's default when it does not support it).
+- Engine (every 30 s scan): `_discover_models` sends one notice per new slug; `_check_stage_rules`
+  sends one notice per change of the computed Tiers line when the installed block's line differs
+  (`install.rule_stale`), remembered in the same state file. Advice only: nothing is rewritten.
+- `/api/catalog` gains optional `tier_guessed`, `discovered`, `priority` fields; the app ignores them.
+- Tests: `tests/test_discovery.py`; 124 Python tests OK, `swift test` 22 (2 skipped) OK.
+- Review (Sonnet, standard tier, 1 pass) found and I fixed: bad `stage_tiers`/`model_tiers` types
+  crashing the tick (typed guards, notice paths wrapped in try/except), a notice burst on first run
+  (one batched notice), repeats when the state file is unwritable (in-memory `announced` set), a
+  raw `startswith` hiding e.g. `claude-opus-5-50` (match only at `-`, `[`, `@`, `:`). Not fixed:
+  a disabled notifier still marks notices as announced; `stage_tiers` uses the user config only
+  (as `relay install` does), not the project one; `gpt-oss-120b`-style Codex slugs would parse as
+  version 120; two engines at once can lose each other's state entries.
+- NOT verified: a real macOS notification, a real `relay install` rewrite with the new line
+  (the installed Codex block still names gpt-5.6, so the first engine start will announce it).
+
 ## relay-review skill (2026-11-17, not committed; installed on the owner's yes the same day)
 - Why: reviews were 14% of Claude spend over 2026-11-03..17; 6 of 56 sdlc:reviewer runs on Opus
   made 393 calls (~60% of review spend). Disabling subagents would cost more (~85 vs 44.5 units).
@@ -67,7 +94,7 @@ Rules and checks are in `AGENTS.md`.
 - `relay install claude|codex` writes a managed block (`<!-- relay:plan-rule begin/end -->`) to
   `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md`: plan stages with a tier each, stop only when the tier
   changes or the context passes `soft_limit`, continue in a new session from the handoff. Models per
-  tier: `catalog.STAGE_TIERS` (the only place to change them); the limit: user `soft_limit`.
+  tier: computed by `catalog.stage_picks` (see "Model discovery"); the limit: user `soft_limit`.
   `--no-rule` skips the block, uninstall removes it, broken markers are left alone.
   Skill `skills/relay-plan` (examples, no model names) is linked like relay-handoff.
 - `/api/agents`: `rule_installed` (block present and current; an outdated block counts as missing,

@@ -28,6 +28,9 @@ DEFAULTS = {
     "notify": True,
     # Optional {model slug: "light" | "standard" | "strong"} to correct guessed tiers.
     "model_tiers": {},
+    # Optional explicit picks for the stage rule: {"claude": {"strong": "slug" or ["slug", "effort"]}, ...}.
+    # Tiers not named here use the newest model of that tier.
+    "stage_tiers": {},
     # `relay run` (the dispatcher, docs/design/dispatcher.md).
     "run": {
         # Agents in order of preference. v1 runs Codex only.
@@ -144,7 +147,7 @@ def save_user(patch):
         if k not in DEFAULTS:
             raise ValueError(f"unknown setting: {k}")
         default = DEFAULTS[k]
-        if isinstance(default, dict) and isinstance(v, dict) and k != "model_tiers":
+        if isinstance(default, dict) and isinstance(v, dict) and k not in ("model_tiers", "stage_tiers"):
             section = dict(data.get(k) or {})
             for sk, sv in v.items():
                 _check(f"{k}.{sk}", sv, default.get(sk))

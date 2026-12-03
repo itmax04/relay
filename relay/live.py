@@ -96,6 +96,7 @@ class Session:
         self.title = None
         self.entrypoint = None
         self.model = None
+        self.models_seen = set()  # every model slug of this transcript, subagent calls included
         self.effort = None
         self.context = 0
         self.context_history = collections.deque(maxlen=60)  # context of recent main-thread calls
@@ -124,6 +125,8 @@ class Session:
         if ts:
             self.last_activity = max(self.last_activity or 0, ts)
         call = self.reader.feed(d)
+        if call and call.model != "?":
+            self.models_seen.add(call.model)
         if call and not call.sidechain:
             self.context = call.context
             self.peak_context = max(self.peak_context, call.context)

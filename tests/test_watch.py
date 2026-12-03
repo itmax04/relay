@@ -481,7 +481,7 @@ class ApiTests(TmpCase):
         path = os.path.join(self.tmp, "p", "s1.jsonl")
         os.makedirs(os.path.dirname(path))
         write_lines(path, [assistant(1, 320_000, t=time.time())])
-        env = mock.patch.dict(os.environ, {"RELAY_STATE_DIR": self.tmp})
+        env = mock.patch.dict(os.environ, {"RELAY_STATE_DIR": self.tmp, "HOME": self.tmp})
         env.start()
         self.addCleanup(env.stop)
         tailer = live.Tailer(discover=lambda agent, since: [path] if agent == "claude" else [])

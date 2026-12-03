@@ -108,11 +108,17 @@ def _read_text(path):
 
 
 def rule_block(agent):
-    """The block for `agent`: models from catalog.STAGE_TIERS, the limit from the user's soft_limit."""
+    """The block for `agent`: models from catalog.stage_picks, the limit from the user's soft_limit."""
     limit = config.load_user().get("soft_limit") or config.DEFAULTS["soft_limit"]
     rule = RULE.format(limit=round(limit / 1000), tiers=catalog.stage_tiers(agent),
                        review=REVIEW[agent], next=NEXT[agent])
     return f"{RULE_BEGIN}\n{rule}\n{RULE_END}"
+
+
+def rule_stale(agent):
+    """True when the agent's file holds a relay block whose Tiers line differs from the computed one."""
+    m = _BLOCK_RE.search(_read_text(TARGETS[agent]["instructions"]()))
+    return bool(m) and f"Tiers: {catalog.stage_tiers(agent)}." not in m.group(0)
 
 
 def _put_rule(agent, path):

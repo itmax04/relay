@@ -25,6 +25,13 @@ class Notifier:
         self.clock = clock
         self.sent = {}
 
+    def notice(self, title, subtitle, message):
+        """A one-off notice; the caller remembers what it has already announced."""
+        if not self.enabled:
+            return False
+        self.send(title, subtitle, message)
+        return True
+
     def maybe(self, advice):
         nxt = advice.get("rule") == "next"
         if not self.enabled or not (nxt or advice.get("severity") == "high"):

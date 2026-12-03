@@ -196,6 +196,9 @@ class InstallTests(Base):
         self.assertNotIn("env", read_json(settings))
 
     def test_codex_install_writes_hooks_json(self):
+        self.write(".codex/models_cache.json", [json.dumps({"models": [
+            {"slug": "gpt-5.6-terra", "display_name": "gpt-5.6-terra", "visibility": "list",
+             "description": "Legacy balanced model for agentic coding."}]})])
         install.install("codex")
         data = read_json(os.path.join(self.home, ".codex", "hooks.json"))
         self.assertEqual(set(data["hooks"]), set(install.EVENTS))
@@ -319,12 +322,10 @@ class InstallTests(Base):
                 self.assertEqual(f.read(), 'model = "x"\n')
 
     def test_stage_rule_follows_catalog_and_soft_limit(self):
+        picks = catalog.stage_picks("claude", {})
         names = {m["slug"] for m in catalog.claude_models()}
-        for agent, sets in catalog.STAGE_TIERS.items():
-            for tiers in sets:
-                self.assertTrue(set(catalog.TIERS) <= set(tiers), agent)
-                if agent == "claude":
-                    self.assertTrue({tiers[t][0] for t in catalog.TIERS} <= names)
+        self.assertEqual(set(picks), set(catalog.TIERS))
+        self.assertTrue({p[0] for p in picks.values()} <= names)
         install.install("claude")
         self.assertTrue(install.status("claude")["rule_installed"])
         config.save_user({"soft_limit": 120_000})

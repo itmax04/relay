@@ -46,7 +46,7 @@ Then read only the files the current step needs.
 
 ## Checks before you say "done"
 ```
-python3 -m unittest discover -s tests        # 104 tests, all OK (2026-11-09)
+python3 -m unittest discover -s tests        # 124 tests, all OK (2026-11-17)
 cd app && swift test                          # 20 OK + 2 skipped (live tests need RELAY_LIVE=1)
 app/scripts/build.sh                          # builds app/build/Relay.app (ad-hoc signed)
 ```
